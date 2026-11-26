@@ -1,0 +1,64 @@
+models:
+  - name: stg_jobscout__jobs
+    description: '{{ doc("stg_jobscout__jobs") }}'
+    columns:
+      - name: job_id
+        description: jobscout's id for the listing, for example greenhouse:acme:123 or hn:456.
+        data_tests: [unique, not_null]
+      - name: source_rowid
+        description: >
+          The listing's SQLite rowid. jobscout never deletes rows, so this is the order it
+          first stored listings in. Used only to break ties when collapsing duplicates.
+        data_tests: [unique, not_null]
+      - name: source_system
+        description: Where jobscout found the listing.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [greenhouse, lever, ashby, hn, remotive]
+      - name: board_id
+        description: The company job board (source and board token, for example lever:acme). Null for HN and Remotive.
+      - name: company_name
+        description: The company name as the source displays it.
+        data_tests: [not_null]
+      - name: company_natural_key
+        description: '{{ doc("company_natural_key") }}'
+        data_tests: [not_null]
+      - name: title
+        description: Job title as listed.
+        data_tests: [not_null]
+      - name: location
+        description: Location text as listed.
+      - name: is_remote
+        description: jobscout's remote flag. True when the board marks the job remote, or when the location or title says remote.
+        data_tests: [not_null]
+      - name: description
+        description: Full job description as plain text.
+      - name: url
+        description: Link to the listing.
+      - name: salary_min_usd
+        description: Low end of the yearly salary range in USD, when the listing gives one.
+      - name: salary_max_usd
+        description: High end of the yearly salary range in USD, when the listing gives one.
+      - name: salary_source
+        description: '"listed" when the board has a salary field, "parsed from text" when jobscout read it from the description.'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [listed, parsed from text]
+      - name: fingerprint
+        description: '{{ doc("fingerprint") }}'
+        data_tests: [not_null]
+      - name: posted_at
+        description: When the source says the job was posted or last updated (UTC).
+        data_tests: [not_null]
+      - name: first_seen_at
+        description: The crawl that first found the listing (UTC).
+        data_tests: [not_null]
+      - name: last_seen_at
+        description: The latest crawl that found the listing (UTC).
+        data_tests: [not_null]
+      - name: is_active
+        description: False once a crawl of the listing's board no longer finds it.
+        data_tests: [not_null]

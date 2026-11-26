@@ -1,0 +1,147 @@
+models:
+  - name: fct_postings
+    description: '{{ doc("fct_postings") }}'
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "salary_min_usd <= salary_max_usd"
+    columns:
+      - name: posting_key
+        description: Surrogate key, a hash of the fingerprint.
+        data_tests: [unique, not_null]
+      - name: fingerprint
+        description: '{{ doc("fingerprint") }}'
+        data_tests: [unique, not_null]
+      - name: listing_id
+        description: jobscout id of the listing kept to represent this posting.
+        data_tests: [unique, not_null]
+      - name: company_key
+        description: The hiring company.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_company')
+                field: company_key
+      - name: role_key
+        description: The role group, or the Unclassified member when no title pattern matches.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_role')
+                field: role_key
+      - name: posted_date_key
+        description: Date the source gives for the posting (yyyymmdd).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: first_seen_date_key
+        description: Date of the crawl that first found the kept listing (yyyymmdd).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: source_system
+        description: Source of the kept listing.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [greenhouse, lever, ashby, hn, remotive]
+      - name: board_id
+        description: Company job board of the kept listing; null for HN and Remotive.
+      - name: title
+        description: Job title as listed (degenerate dimension).
+      - name: location
+        description: Location text as listed (degenerate dimension).
+      - name: url
+        description: Link to the kept listing.
+      - name: is_remote
+        description: Remote flag of the kept listing.
+        data_tests: [not_null]
+      - name: salary_source
+        description: '"listed" or "parsed from text"; null when there is no salary.'
+      - name: salary_min_usd
+        description: Low end of the yearly salary range in USD.
+      - name: salary_max_usd
+        description: High end of the yearly salary range in USD.
+      - name: salary_mid_usd
+        description: Midpoint of the range, null unless both ends are given. The report's median salary is the median of this.
+      - name: listing_count
+        description: Open listings that collapsed into this posting (1 means no duplicates). Sums to the number of open listings.
+        data_tests: [not_null]
+      - name: posted_at
+        description: Posted or last-updated time from the source (UTC).
+      - name: first_seen_at
+        description: The crawl that first found the kept listing (UTC).
+      - name: last_seen_at
+        description: The latest crawl that found the kept listing (UTC).
+
+  - name: dim_company
+    description: >
+      One row per company jobscout has stored a listing for, open or closed, keyed by
+      the company half of the fingerprint.
+    columns:
+      - name: company_key
+        description: Surrogate key, a hash of company_natural_key.
+        data_tests: [unique, not_null]
+      - name: company_name
+        description: The display name the company's listings use most often.
+        data_tests: [not_null]
+      - name: company_natural_key
+        description: '{{ doc("company_natural_key") }}'
+        data_tests: [unique, not_null]
+      - name: source_systems
+        description: Every source the company has listings from, comma separated.
+      - name: board_count
+        description: Company job boards jobscout crawls for this company (0 when it is known only from HN or Remotive).
+      - name: first_seen_at
+        description: When jobscout first stored a listing for the company (UTC).
+      - name: last_seen_at
+        description: The latest crawl that found any of its listings (UTC).
+
+  - name: dim_role
+    description: >
+      jobscout's role groups (seed role_patterns, from market.json) with their family,
+      plus an Unclassified member so every posting has a role.
+    columns:
+      - name: role_key
+        description: Surrogate key, a hash of role_name.
+        data_tests: [unique, not_null]
+      - name: role_name
+        description: Role group name, as in the market report.
+        data_tests: [unique, not_null]
+      - name: role_family
+        description: AI, Data or Cloud (Other for a role in no family, Unclassified for the catch-all member).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [AI, Data, Cloud, Other, Unclassified]
+      - name: match_order
+        description: Order the title patterns are tried in; the first match wins. Null for Unclassified.
+      - name: family_order
+        description: The family's position in market.json, for sorting like the report.
+      - name: title_pattern
+        description: The Python regex matched against job titles, case-insensitive.
+
+  - name: dim_date
+    description: >
+      One row per day from the earliest date in the listings to the latest crawl.
+      fct_postings uses it twice (posted date, first-seen date).
+    columns:
+      - name: date_key
+        description: The date as an integer, yyyymmdd.
+        data_tests: [unique, not_null]
+      - name: date_day
+        description: The date.
+        data_tests: [unique, not_null]
+      - name: iso_week
+        description: ISO 8601 week number; pair it with iso_year, not year.
+      - name: iso_day_of_week
+        description: 1 is Monday, 7 is Sunday.

@@ -1,0 +1,18 @@
+# dbt reads this file from the folder you run it in. No secrets: the warehouse is a local
+# DuckDB file, and jobscout's SQLite database is attached read-only as "jobscout".
+jobscout_dbt:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: jobscout_warehouse.duckdb
+      threads: 4
+      extensions:
+        - sqlite
+      settings:
+        TimeZone: UTC # Remotive dates carry no UTC offset; read them as UTC on every machine
+      attach:
+        - path: "{{ env_var('JOBSCOUT_DB', '../jobscout/data/jobs.db') }}"
+          type: sqlite
+          alias: jobscout
+          read_only: true

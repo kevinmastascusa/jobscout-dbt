@@ -1,0 +1,72 @@
+models:
+  - name: int_postings_deduped
+    description: >
+      One row per open posting: open listings that share a fingerprint collapse into
+      one, keeping the best source and then the earliest-stored copy, the same rule as
+      jobscout's store.search(). The surviving listing keeps all of its columns.
+    columns:
+      - name: job_id
+        description: The listing kept to represent the posting.
+        data_tests: [unique, not_null]
+      - name: fingerprint
+        description: '{{ doc("fingerprint") }}'
+        data_tests: [unique, not_null]
+      - name: source_priority
+        description: Rank of the kept listing's source (0 is best). Sources missing from the seed rank 9.
+        data_tests: [not_null]
+      - name: listing_count
+        description: How many open listings collapsed into this posting (1 means no duplicates).
+        data_tests: [not_null]
+
+  - name: int_posting_roles
+    description: >
+      Each open posting's role group, from jobscout's title patterns (seed role_patterns),
+      first match wins. A Python model, because two patterns use regex lookarounds that
+      DuckDB's RE2 engine cannot run. role_name is null when no pattern matches.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('int_postings_deduped')
+    columns:
+      - name: job_id
+        description: The posting's kept listing, as in int_postings_deduped.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_postings_deduped')
+                field: job_id
+      - name: role_name
+        description: The first role group whose pattern matches the title, or null.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('role_patterns')
+                field: role_name
+
+unit_tests:
+  - name: dedup_keeps_best_source_then_first_stored
+    description: >
+      acme: an HN copy and two company board copies of one open job, plus a closed
+      listing. The board copy stored first wins, and the closed listing is ignored.
+      globex: a source missing from the priority seed ranks 9, so the HN copy (rank 2)
+      wins even though it was stored later.
+    model: int_postings_deduped
+    given:
+      - input: ref('stg_jobscout__jobs')
+        rows:
+          - { job_id: "hn:1", source_rowid: 1, source_system: hn, fingerprint: "acme|data engineer", is_active: true }
+          - { job_id: "greenhouse:acme:2", source_rowid: 2, source_system: greenhouse, fingerprint: "acme|data engineer", is_active: true }
+          - { job_id: "greenhouse:acme:3", source_rowid: 3, source_system: greenhouse, fingerprint: "acme|data engineer", is_active: true }
+          - { job_id: "greenhouse:acme:4", source_rowid: 4, source_system: greenhouse, fingerprint: "acme|analytics engineer", is_active: false }
+          - { job_id: "newboard:globex:5", source_rowid: 5, source_system: newboard, fingerprint: "globex|data analyst", is_active: true }
+          - { job_id: "hn:6", source_rowid: 6, source_system: hn, fingerprint: "globex|data analyst", is_active: true }
+      - input: ref('source_priority')
+        rows:
+          - { source_system: greenhouse, priority: 0 }
+          - { source_system: hn, priority: 2 }
+    expect:
+      rows:
+        - { job_id: "greenhouse:acme:2", source_priority: 0, listing_count: 3 }
+        - { job_id: "hn:6", source_priority: 2, listing_count: 2 }

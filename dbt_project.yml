@@ -1,0 +1,23 @@
+name: jobscout_dbt
+version: "1.0.0"
+profile: jobscout_dbt
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  send_anonymous_usage_stats: false # dbt Core sends anonymous usage events unless told not to
+
+models:
+  jobscout_dbt:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

@@ -1,0 +1,20 @@
+sources:
+  - name: jobscout
+    description: >
+      jobscout's SQLite database (data/jobs.db), attached read-only through DuckDB's
+      sqlite extension (see profiles.yml). jobscout crawls public company job boards
+      (Greenhouse, Lever, Ashby), the Hacker News "Who is hiring?" thread and Remotive
+      into one table.
+    database: jobscout
+    schema: main
+    tables:
+      - name: jobs
+        description: >
+          One row per job per source. A crawl refreshes last_seen on every job it finds
+          and sets active = 0 on a board's jobs that are gone, so closed jobs stay in the
+          table as history.
+        config:
+          loaded_at_field: "cast(last_seen as timestamptz)"
+          freshness:
+            warn_after: { count: 3, period: day }
+            error_after: { count: 14, period: day }

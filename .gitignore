@@ -1,0 +1,14 @@
+# The warehouse is rebuilt from jobscout's database by `dbt build`; never commit data.
+*.duckdb
+*.duckdb.wal
+*.db
+
+# dbt output and installed packages
+target/
+dbt_packages/
+logs/
+.user.yml
+
+# Python
+.venv/
+__pycache__/

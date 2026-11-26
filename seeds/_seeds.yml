@@ -1,0 +1,45 @@
+seeds:
+  - name: role_patterns
+    description: >
+      jobscout's role groups, copied from its market.json ("roles" and "role_families")
+      by scripts/sync_seeds.py. Do not edit by hand: change market.json, then rerun the
+      script.
+    config:
+      column_types:
+        match_order: integer
+        role_name: varchar
+        role_family: varchar
+        family_order: integer
+        title_pattern: varchar
+    columns:
+      - name: match_order
+        description: Order the patterns are tried in; the first match wins.
+        data_tests: [unique, not_null]
+      - name: role_name
+        description: Role group name.
+        data_tests: [unique, not_null]
+      - name: role_family
+        description: The family the role is reported under.
+        data_tests: [not_null]
+      - name: family_order
+        description: The family's position in market.json.
+        data_tests: [not_null]
+      - name: title_pattern
+        description: Python regex matched against job titles, case-insensitive.
+        data_tests: [not_null]
+
+  - name: source_priority
+    description: >
+      Which copy of a duplicated job to keep, lower first. Copied from SOURCE_PRIORITY in
+      jobscout's store.py by scripts/sync_seeds.py.
+    config:
+      column_types:
+        source_system: varchar
+        priority: integer
+    columns:
+      - name: source_system
+        description: A jobscout source.
+        data_tests: [unique, not_null]
+      - name: priority
+        description: 0 for company boards (full descriptions, often salaries), 1 for Remotive, 2 for HN.
+        data_tests: [not_null]

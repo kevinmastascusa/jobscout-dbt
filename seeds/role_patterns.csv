@@ -1,0 +1,14 @@
+match_order,role_name,role_family,family_order,title_pattern
+1,Forward Deployed / Solutions,AI,1,forward[- ]deployed|deployment (strategist|engineer)|solutions? (engineer|architect)|customer engineer|field engineer
+2,Analytics Engineering,Data,2,analytics engineer
+3,BI / Data Warehouse,Data,2,business intelligence|(?<!ai/)\bbi\b(?!-)|data ?warehous|\bedw\b|power ?bi|\btableau\b|\blooker\b|\bqlik|\bssrs\b|reporting (developer|engineer)
+4,ETL / Data Integration,Data,2,\betl\b|\belt\b|data integration|\binformatica\b|\bssis\b|\btalend\b|data migration
+5,Data Engineering,Data,2,\bdata (engineer|engineering|platform|infrastructure|pipelines?|architect|architecture|modell?er|systems|foundations)\b|\bdataops\b|big data|\bdatabases?\b|\bdba\b|\bsql (developer|engineer|dba)\b|\bspark\b|\bkafka\b
+6,Data Governance / Quality,Data,2,data (governance|quality|stewards?|stewardship|catalog|lineage|management|operations|profiling|integrity)|master data|\bmdm\b|metadata
+7,Data Scientist,Data,2,data scien(ce|tist)
+8,Data Analyst / Analytics,Data,2,data analy|\banalytics\b|(reporting|insights|business|product|marketing) analyst
+9,Security / Safety / Risk / Governance,AI,1,safety|security|governance|trust|policy|risk|compliance
+10,Inference / GPU / Infra,AI,1,inference|gpu|cuda|kernel|ml infra|ai infra
+11,Research / Scientist,AI,1,research (engineer|scientist)|\bscientist\b
+12,AI / LLM Engineer,AI,1,\b(ai|llm|genai|applied ai|machine learning|ml)\b.*\b(engineer|developer)\b|\bengineer\b.*\b(ai|llm|ml)\b
+13,Cloud / Infrastructure,Cloud,3,^(?!.*\b(data ?cent(er|re)s?|sales|account (executive|manager)|marketing|recruit\w*|product manager)\b).*(\bcloud\b|infrastructure|\bnoc\b|network operations|network (engineer|administrator|technician)|\bsystems? (administrator|engineer)\b|\bsysadmin\b|site reliability|\bsre\b|devops|\b(it|technical) support\b|help ?desk|desktop support)
