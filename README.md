@@ -48,7 +48,7 @@ erDiagram
 
 jobscout stores a **listing** per job per source. The same job often appears more than once: one title posted for several cities, or the same job on a company board and in the Hacker News thread. Listings that share a **fingerprint** (normalized company name and normalized title) are one **posting**. `fct_postings` has one row per open posting.
 
-On the 2026-11-26 crawl that is 13,850 listings (11,925 open), which collapse into 10,087 postings. 1,025 of those postings absorbed duplicates, up to 18 listings each. The dimensions hold 321 companies, 13 role groups plus an Unclassified member, and 6,201 days.
+On the 2026-11-26 crawl that is 14,512 listings (12,578 open), which collapse into 10,707 postings. 1,047 of those postings absorbed duplicates, up to 18 listings each. The dimensions hold 335 companies, 13 role groups plus an Unclassified member, and 6,201 days.
 
 ## Lineage
 
@@ -92,13 +92,13 @@ Good places to start:
 
 ## Design decisions
 
-**The same de-duplication rule as jobscout.** Among open listings with one fingerprint, keep the best source first (company boards, then Remotive, then HN; a source missing from the seed ranks last), then the copy jobscout stored first, meaning the lowest SQLite rowid. The second rule matters more than it looks. `store.search()` keeps the first copy SQLite returns, and a table scan returns rows in rowid order. On the 2026-11-26 crawl only 1 posting spans two sources, while 1,024 collapse copies from a single source, so the rowid tie-break decides almost every merge. DuckDB's sqlite extension exposes `rowid`, so the SQL can match it exactly.
+**The same de-duplication rule as jobscout.** Among open listings with one fingerprint, keep the best source first (company boards, then Remotive, then HN; a source missing from the seed ranks last), then the copy jobscout stored first, meaning the lowest SQLite rowid. The second rule matters more than it looks. `store.search()` keeps the first copy SQLite returns, and a table scan returns rows in rowid order. On the 2026-11-26 crawl only 1 posting spans two sources, while 1,046 collapse copies from a single source, so the rowid tie-break decides almost every merge. DuckDB's sqlite extension exposes `rowid`, so the SQL can match it exactly.
 
-**A Python model for the regexes.** The role patterns in jobscout's `market.json` are Python regular expressions, and two of them use lookarounds (`(?<!ai/)` in BI / Data Warehouse, a `(?!...)` guard in Cloud / Infrastructure). DuckDB's regex engine, RE2, has no lookarounds. Rewriting the patterns for RE2 would drift from jobscout, so `int_posting_roles` runs them with Python's `re`, the same engine jobscout uses. It reads only `job_id` and `title`, so it takes about a second.
+**A Python model for the regexes.** The role patterns in jobscout's `market.json` are Python regular expressions, and two of them use lookarounds (`(?<!ai/)` in BI / Data Warehouse, a `(?!...)` guard in Cloud / Infrastructure). DuckDB's regex engine, RE2, has no lookarounds. Rewriting the patterns for RE2 would drift from jobscout, so `int_posting_roles` runs them with Python's `re`, the same engine jobscout uses. It reads only `job_id` and `title`, so it takes a second or two.
 
 **Hash surrogate keys.** `company_key`, `role_key` and `posting_key` are `dbt_utils.generate_surrogate_key` (an md5 hash) of a natural key: the normalized company name, the role name, the fingerprint. `fct_postings` computes the same hashes from its own columns instead of looking keys up in the dimensions, so the fact and the dimensions do not depend on each other and build in parallel. `relationships` tests then prove that every key in the fact exists in its dimension. `dim_date` keeps the readable yyyymmdd integer key that date dimensions usually use.
 
-**An Unclassified member instead of null keys.** 7,410 of the 10,087 postings match none of the 13 role patterns. They point at an Unclassified row in `dim_role` rather than at nothing, so an inner join to `dim_role` never drops a posting and `role_key` can be tested `not_null`.
+**An Unclassified member instead of null keys.** 7,842 of the 10,707 postings match none of the 13 role patterns. They point at an Unclassified row in `dim_role` rather than at nothing, so an inner join to `dim_role` never drops a posting and `role_key` can be tested `not_null`.
 
 **A role-playing date dimension.** `dim_date` is joined twice, through `posted_date_key` and `first_seen_date_key`. One table serves both meanings.
 
@@ -120,8 +120,8 @@ Good places to start:
 ## Checking it against jobscout
 
 1. `analyses/report_roles_reconciliation.sql` rebuilds the Roles table of jobscout's report (open jobs, remote share, median listed salary and how many salaries it uses) and compares each row with `out/market-2026-11-26.md`. All 13 rows match. It rounds with `round_even()`, because Python's `round()` sends halves to the even neighbour.
-2. `analyses/report_family_totals.sql` rebuilds the report's first line with one `GROUP BY ROLLUP`: 1,857 AI, 414 data and 406 cloud postings out of 10,087. All four numbers match.
-3. `scripts/compare_with_jobscout.py` runs jobscout's own `store.search()` and `classify()` on the same database and compares posting by posting. On the 2026-11-26 crawl: the same 10,087 kept listings, and the same role group for every one.
+2. `analyses/report_family_totals.sql` rebuilds the report's first line with one `GROUP BY ROLLUP`: 1,940 AI, 498 data and 427 cloud postings out of 10,707. All four numbers match.
+3. `scripts/compare_with_jobscout.py` runs jobscout's own `store.search()` and `classify()` on the same database and compares posting by posting. On the 2026-11-26 crawl: the same 10,707 kept listings, and the same role group for every one.
 
 The report numbers belong to the 2026-11-26 crawl. After a new crawl, `matches_report = false` marks what changed since then.
 

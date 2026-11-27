@@ -17,7 +17,7 @@ renamed as (
         source                                              as source_system,
         -- company board ids look like greenhouse:<board>:<job>; HN and Remotive have no board
         case
-            when source in ('greenhouse', 'lever', 'ashby')
+            when source in ('greenhouse', 'lever', 'ashby', 'workable')
                 then split_part(id, ':', 1) || ':' || split_part(id, ':', 2)
         end                                                 as board_id,
         company                                             as company_name,

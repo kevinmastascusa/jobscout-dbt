@@ -52,7 +52,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [greenhouse, lever, ashby, hn, remotive]
+                values: [greenhouse, lever, ashby, workable, hn, remotive]
       - name: board_id
         description: Company job board of the kept listing; null for HN and Remotive.
       - name: title

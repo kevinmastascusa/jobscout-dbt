@@ -16,7 +16,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [greenhouse, lever, ashby, hn, remotive]
+                values: [greenhouse, lever, ashby, workable, hn, remotive]
       - name: board_id
         description: The company job board (source and board token, for example lever:acme). Null for HN and Remotive.
       - name: company_name

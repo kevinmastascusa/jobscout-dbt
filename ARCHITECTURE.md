@@ -77,13 +77,13 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 **What:** open listings that share a fingerprint keep one copy: the best source, then the lowest SQLite rowid ([`ranked`](models/intermediate/int_postings_deduped.sql#L21-L36)). Staging keeps the rowid for that tie-break ([`source`](models/staging/stg_jobscout__jobs.sql#L5-L10)).
 **Why:** the [header comment](models/intermediate/int_postings_deduped.sql#L1-L6): this is the copy jobscout's `store.search()` keeps, because SQLite scans a table in rowid order.
-**Trade-off:** the tie-break follows the order rows were written to the SQLite file, and it decides almost every merge: on the 2026-11-26 crawl only 1 of the 1,025 merged postings spans two sources.
+**Trade-off:** the tie-break follows the order rows were written to the SQLite file, and it decides almost every merge: on the 2026-11-26 crawl only 1 of the 1,047 merged postings spans two sources.
 
 ### A Python model for the role patterns
 
 **What:** [`model()`](models/intermediate/int_posting_roles.py#L18-L31) compiles jobscout's title patterns with Python's `re` and gives each posting the first role that matches.
 **Why:** the [docstring](models/intermediate/int_posting_roles.py#L1-L11): two patterns use regex lookarounds, which DuckDB's RE2 engine can't run, so rewriting them for SQL would drift from jobscout.
-**Trade-off:** the build needs pandas and Python, and the matching runs title by title outside DuckDB's SQL engine. It reads only two columns, and took 1.17 seconds for 10,087 titles here.
+**Trade-off:** the build needs pandas and Python, and the matching runs title by title outside DuckDB's SQL engine. It reads only two columns, and took about 1.4 seconds for 10,707 titles here.
 
 ### Hash surrogate keys, computed on both sides
 
@@ -95,7 +95,7 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 **What:** [`dim_role.sql`](models/marts/dim_role.sql#L25-L39) adds an Unclassified row, and the fact maps a missing role to it ([line 27](models/marts/fct_postings.sql#L27)).
 **Why:** the [header comment](models/marts/dim_role.sql#L1-L3): every posting points at a row, so joining to `dim_role` never drops a posting.
-**Trade-off:** 7,410 of the 10,087 postings on this crawl land there, because jobscout's role groups only cover AI, data and cloud titles. Any count over all postings has to decide what to do with them.
+**Trade-off:** 7,842 of the 10,707 postings on this crawl land there, because jobscout's role groups only cover AI, data and cloud titles. Any count over all postings has to decide what to do with them.
 
 ### One date dimension, used twice
 
@@ -124,11 +124,11 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 - two singular tests: every open listing reaches the fact ([test](tests/assert_every_open_listing_reaches_fct_postings.sql)), and the absorbed listings add up to every open listing ([test](tests/assert_listing_counts_add_up.sql));
 - source freshness limits on jobscout's table: a warning after 3 days without a crawl, an error after 14 ([`_jobscout__sources.yml`](models/staging/_jobscout__sources.yml#L16-L20)).
 
-Beyond the tests, two analyses rebuild numbers from jobscout's 2026-11-26 market report and compare them: the role table ([`report_roles_reconciliation.sql`](analyses/report_roles_reconciliation.sql)) and the family totals ([`report_family_totals.sql`](analyses/report_family_totals.sql)). [`compare_with_jobscout.py`](scripts/compare_with_jobscout.py) runs jobscout's own search and role code on the same database and compares posting by posting. On that crawl all 13 role rows and all four totals match, and the script finds the same 10,087 postings with the same roles. The commands are in the README's [Run it](README.md#run-it) section.
+Beyond the tests, two analyses rebuild numbers from jobscout's 2026-11-26 market report and compare them: the role table ([`report_roles_reconciliation.sql`](analyses/report_roles_reconciliation.sql)) and the family totals ([`report_family_totals.sql`](analyses/report_family_totals.sql)). [`compare_with_jobscout.py`](scripts/compare_with_jobscout.py) runs jobscout's own search and role code on the same database and compares posting by posting. On that crawl all 13 role rows and all four totals match, and the script finds the same 10,707 postings with the same roles. The commands are in the README's [Run it](README.md#run-it) section.
 
 ## Limits
 
 - The fact table is a snapshot of the latest crawl. jobscout updates listings in place, so there is no history of title or salary changes.
 - A fresh clone needs jobscout's database to build; there is no fixture database yet.
 - The analyses hold the 2026-11-26 report numbers, so after a new crawl they show what changed instead of matching.
-- Role groups come from title keywords, as in jobscout's report, so 7,410 of the 10,087 postings are Unclassified.
+- Role groups come from title keywords, as in jobscout's report, so 7,842 of the 10,707 postings are Unclassified.

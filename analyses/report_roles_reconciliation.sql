@@ -10,19 +10,19 @@
 with report_2026_11_26 (role_name, open_jobs, remote_pct, median_salary_usd, salary_n) as (
 
     values
-        ('Forward Deployed / Solutions',          745, 29, 212000, 182),
-        ('Security / Safety / Risk / Governance', 554, 37, 244500, 225),
+        ('Forward Deployed / Solutions',          786, 32, 212000, 183),
+        ('Security / Safety / Risk / Governance', 560, 37, 243900, 229),
         ('Inference / GPU / Infra',                90, 16, 255000,  51),
-        ('Research / Scientist',                  142, 16, 300000,  45),
-        ('AI / LLM Engineer',                     326, 33, 237500, 116),
-        ('Analytics Engineering',                  26, 38, 195000,  13),
-        ('BI / Data Warehouse',                     7, 29, 169397,   4),
+        ('Research / Scientist',                  144, 17, 300000,  45),
+        ('AI / LLM Engineer',                     360, 39, 237500, 117),
+        ('Analytics Engineering',                  29, 48, 194850,  12),
+        ('BI / Data Warehouse',                    14, 43, 146294,   5),
         ('ETL / Data Integration',                  2,  0,   null,   0),
-        ('Data Engineering',                      167, 43, 225000,  59),
-        ('Data Governance / Quality',              19, 42, 106534,   4),
-        ('Data Scientist',                        116, 39, 238500,  43),
-        ('Data Analyst / Analytics',               77, 42, 169945,  26),
-        ('Cloud / Infrastructure',                406, 33, 225000, 190)
+        ('Data Engineering',                      195, 46, 212500,  64),
+        ('Data Governance / Quality',              21, 38, 106534,   4),
+        ('Data Scientist',                        133, 41, 234250,  44),
+        ('Data Analyst / Analytics',              104, 49, 166195,  28),
+        ('Cloud / Infrastructure',                427, 35, 223925, 194)
 
 ),
 

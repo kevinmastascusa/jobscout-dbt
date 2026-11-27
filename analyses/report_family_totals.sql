@@ -1,5 +1,5 @@
--- Rebuilds the first line of jobscout's market report ("1857 open AI jobs, 414 open data
--- jobs and 406 open cloud jobs (of 10087 total)") with one GROUP BY ROLLUP: a row per
+-- Rebuilds the first line of jobscout's market report ("1940 open AI jobs, 498 open data
+-- jobs and 427 open cloud jobs (of 10707 total)") with one GROUP BY ROLLUP: a row per
 -- role family plus a grand-total row.
 --
 --     dbt show --select report_family_totals
@@ -10,10 +10,10 @@
 with report_2026_11_26 (role_family, open_postings) as (
 
     values
-        ('AI',                 1857),
-        ('Data',                414),
-        ('Cloud',               406),
-        ('All open postings', 10087)
+        ('AI',                 1940),
+        ('Data',                498),
+        ('Cloud',               427),
+        ('All open postings', 10707)
 
 ),
 
