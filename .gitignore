@@ -2,6 +2,7 @@
 *.duckdb
 *.duckdb.wal
 *.db
+fixture/
 
 # dbt output and installed packages
 target/
