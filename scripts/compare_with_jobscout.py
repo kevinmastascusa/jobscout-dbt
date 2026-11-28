@@ -8,7 +8,8 @@ kept the same listing for every posting and gave it the same role group.
 
 Needs a jobscout checkout next to this project (or JOBSCOUT_DIR), and a warehouse built
 from the same database state: a crawl between `dbt build` and this script shows up as
-differences.
+differences. JOBSCOUT_DB and JOBSCOUT_WAREHOUSE pick other files, as profiles.yml does;
+CI uses them to compare on the fixture.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import duckdb
 ROOT = Path(__file__).resolve().parent.parent
 JOBSCOUT = Path(os.environ.get("JOBSCOUT_DIR", ROOT.parent / "jobscout"))
 DB = Path(os.environ.get("JOBSCOUT_DB", JOBSCOUT / "data" / "jobs.db"))
-WAREHOUSE = ROOT / "jobscout_warehouse.duckdb"
+WAREHOUSE = Path(os.environ.get("JOBSCOUT_WAREHOUSE", ROOT / "jobscout_warehouse.duckdb"))
 
 
 def jobscout_postings() -> dict[str, str | None]:

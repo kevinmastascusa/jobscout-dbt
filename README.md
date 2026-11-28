@@ -1,5 +1,7 @@
 # jobscout-dbt
 
+[![dbt build](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml/badge.svg)](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml)
+
 A dbt project that models the job postings collected by jobscout, a job-board crawler, as a small star schema in DuckDB, and checks the result against jobscout's own market report. It runs locally with no cloud account and no credentials. jobscout's SQLite database is attached read-only, and no job data is copied into this repo.
 
 Built and tested with dbt Core 1.12.7, dbt-duckdb 1.11.1 and DuckDB 2.0.1 on Python 3.13.
@@ -117,6 +119,19 @@ Good places to start:
 - **A unit test** on `int_postings_deduped` with six mock listings: a company board copy beats HN, the earlier-stored board copy beats the later one, a closed listing is ignored, and a source missing from the priority seed ranks last. Reversing the rowid tie-break makes it fail.
 - **Source freshness:** `dbt source freshness` warns when the newest crawl is more than 3 days old and errors after 14.
 
+### CI
+
+[GitHub Actions](.github/workflows/dbt-build.yml) runs all of the above on every push to main, on every pull request, and every Monday, without jobscout's real database (it never goes in git). It checks out jobscout next to this repo, then:
+
+1. `scripts/sync_seeds.py --check`: the seeds still match jobscout's `market.json` and `store.py`.
+2. `scripts/make_fixture_db.py`: builds a stand-in database of 20 invented listings in two crawls, written by jobscout's own `make_job()`, `upsert()` and `close_missing()`, so the schema, fingerprints and rowid order are what a real crawl produces. The listings cover a job on a company board and on HN or Remotive, one title for two cities on one board, a listing closed between crawls, a board that fails to load, the two lookaround titles, and salaries listed, parsed from text or missing. The script fails if any of those cases drops out.
+3. `dbt build`, then `dbt source freshness`.
+4. `scripts/compare_with_jobscout.py`: the 15 postings in the fixture match jobscout's own search and roles.
+
+The checks were tested by breaking the rule on purpose: changing the de-duplication tie-break to keep the last stored copy fails the unit test, and on the fixture the comparison with jobscout finds the wrong kept listing too.
+
+The Monday run is there because jobscout can change without a commit here: a new column, a renamed source or an edited role pattern turns the build red until this repo follows.
+
 ## Checking it against jobscout
 
 1. `analyses/report_roles_reconciliation.sql` rebuilds the Roles table of jobscout's report (open jobs, remote share, median listed salary and how many salaries it uses) and compares each row with `out/market-2026-11-26.md`. All 13 rows match. It rounds with `round_even()`, because Python's `round()` sends halves to the even neighbour.
@@ -164,6 +179,20 @@ dbt build
 
 Run `dbt build` when no jobscout crawl is running, so SQLite is not mid-write.
 
+### Without a crawl
+
+To run what CI runs, with jobscout's code next to this folder but no crawl, point both paths at the fixture. Your own warehouse file and jobscout's database are left alone.
+
+```powershell
+$env:JOBSCOUT_DB = "fixture/jobs.db"
+$env:JOBSCOUT_WAREHOUSE = "fixture/warehouse.duckdb"
+python scripts/make_fixture_db.py --out $env:JOBSCOUT_DB
+dbt build
+python scripts/compare_with_jobscout.py
+```
+
+Clear both variables afterwards (`Remove-Item Env:JOBSCOUT_DB, Env:JOBSCOUT_WAREHOUSE`) to go back to the real crawl.
+
 ## Limits
 
 - `fct_postings` is a snapshot of the latest crawl. jobscout updates each listing's row in place, so the database keeps no history of title or salary changes, and closed listings appear only in staging.
@@ -174,4 +203,4 @@ Run `dbt build` when no jobscout crawl is running, so SQLite is not mid-write.
 
 - A dbt snapshot of `stg_jobscout__jobs` taken after each crawl, to keep history as a type 2 slowly changing dimension.
 - A posting-to-skill bridge table from `market.json`'s skill patterns, to rebuild the report's skill shares. That means matching every description in Python, which suits an incremental model that only processes new postings.
-- CI that runs `dbt build` against a small fixture database.
+- A BigQuery target. The Python role model is the obstacle: BigQuery's regex engine is RE2 too, and dbt runs Python models on BigQuery through Dataproc.

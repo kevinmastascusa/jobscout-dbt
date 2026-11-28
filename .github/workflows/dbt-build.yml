@@ -1,0 +1,72 @@
+# Builds the warehouse from a small fixture of invented listings, runs every dbt test, and
+# checks the result against jobscout's own code. jobscout's real database never goes in git,
+# so scripts/make_fixture_db.py builds a stand-in with jobscout's code.
+name: dbt build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # jobscout can change without a commit here, so a weekly run catches a schema or rule change
+  schedule:
+    - cron: "17 13 * * 1" # Mondays, 13:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: jobscout-dbt
+    env:
+      JOBSCOUT_DB: fixture/jobs.db
+      JOBSCOUT_WAREHOUSE: fixture/warehouse.duckdb
+
+    steps:
+      - name: Check out jobscout-dbt
+        uses: actions/checkout@v5
+        with:
+          path: jobscout-dbt
+
+      # Side by side, as on a laptop: the scripts look for ../jobscout
+      - name: Check out jobscout
+        uses: actions/checkout@v5
+        with:
+          repository: kevinmastascusa/jobscout
+          path: jobscout
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: jobscout-dbt/requirements.txt
+
+      - name: Install dbt
+        run: pip install -r requirements.txt
+
+      - name: Seeds match jobscout's rules
+        run: python scripts/sync_seeds.py --check
+
+      - name: Build the fixture database
+        run: python scripts/make_fixture_db.py --out "$JOBSCOUT_DB"
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: dbt build (seeds, models, data tests, unit test)
+        run: dbt build
+
+      - name: Source freshness
+        run: dbt source freshness
+
+      - name: Same postings and roles as jobscout
+        run: python scripts/compare_with_jobscout.py

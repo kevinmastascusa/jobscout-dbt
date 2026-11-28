@@ -228,11 +228,11 @@ by_family as (
 )
 ```
 
-## 13. Checking against jobscout's own code: [`jobscout_postings()`](../scripts/compare_with_jobscout.py#L31-L44)
+## 13. Checking against jobscout's own code: [`jobscout_postings()`](../scripts/compare_with_jobscout.py#L32-L45)
 
 The script runs jobscout's `store.search()` and `classify()` on the same database, opened read-only, and compares the kept listing and role of every posting with the fact table.
 
-From [`jobscout_postings()`](../scripts/compare_with_jobscout.py#L31-L44):
+From [`jobscout_postings()`](../scripts/compare_with_jobscout.py#L32-L45):
 
 ```python
 def jobscout_postings() -> dict[str, str | None]:

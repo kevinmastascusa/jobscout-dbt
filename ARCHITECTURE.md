@@ -58,7 +58,7 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 | File | What's there |
 |---|---|
-| [`profiles.yml`](profiles.yml) | the DuckDB warehouse file, the sqlite extension, UTC as the time zone, and the read-only attach of jobscout's database (path from `JOBSCOUT_DB`, or `../jobscout/data/jobs.db`) |
+| [`profiles.yml`](profiles.yml) | the DuckDB warehouse file (path from `JOBSCOUT_WAREHOUSE`, or `jobscout_warehouse.duckdb`), the sqlite extension, UTC as the time zone, and the read-only attach of jobscout's database (path from `JOBSCOUT_DB`, or `../jobscout/data/jobs.db`) |
 | [`dbt_project.yml`](dbt_project.yml) | folders, materializations per layer, usage reporting off |
 | [`models/staging/`](models/staging) | the source definition with freshness limits, the staging model, and its column tests |
 | [`models/intermediate/`](models/intermediate) | the de-duplication view, the Python role model, their tests and the unit test |
@@ -70,6 +70,8 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 | [`analyses/`](analyses) | the report's role table and family totals, rebuilt and compared |
 | [`scripts/sync_seeds.py`](scripts/sync_seeds.py) | copies the rules from jobscout into the seeds, or checks that they still match |
 | [`scripts/compare_with_jobscout.py`](scripts/compare_with_jobscout.py) | compares the fact table with jobscout's own `store.search()` and `classify()`, posting by posting |
+| [`scripts/make_fixture_db.py`](scripts/make_fixture_db.py) | builds a small jobscout database of invented listings with jobscout's own code, for CI |
+| [`.github/workflows/dbt-build.yml`](.github/workflows/dbt-build.yml) | CI: seed check, fixture, `dbt build`, freshness and the jobscout comparison, on every push and pull request and every Monday |
 
 ## Design decisions and trade-offs
 
@@ -107,13 +109,13 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 **What:** [`sync_seeds.py`](scripts/sync_seeds.py) copies the role patterns and families from `market.json` ([`role_rows()`](scripts/sync_seeds.py#L32-L54)) and `SOURCE_PRIORITY` from `store.py`, parsed rather than imported ([`source_rows()`](scripts/sync_seeds.py#L57-L63)). With `--check` it only reports and exits 1 when a seed is out of date ([`main()`](scripts/sync_seeds.py#L74-L102)).
 **Why:** the [docstring](scripts/sync_seeds.py#L8-L10): dbt sees the rules in its lineage graph, and a clone builds without jobscout's code.
-**Trade-off:** the seeds are copies and can drift. `--check` notices, but nothing runs it automatically.
+**Trade-off:** the seeds are copies and can drift. `--check` notices, and CI runs it against jobscout's latest code on every push and every Monday ([workflow](.github/workflows/dbt-build.yml)).
 
 ### A read-only source and no data in git
 
 **What:** jobscout's database is attached with `read_only: true` ([`profiles.yml`](profiles.yml#L13-L17)), staging is a view, and the warehouse file, dbt's output and the installed packages are git-ignored ([`.gitignore`](.gitignore)).
 **Why:** the [comment](profiles.yml#L1-L2): no secrets, the warehouse is a local file, and jobscout's database is only read.
-**Trade-off:** a fresh clone can't build anything without jobscout's database next to it, since there is no small fixture database yet.
+**Trade-off:** a fresh clone can't build real numbers without a jobscout crawl next to it. With jobscout's code but no crawl, [`make_fixture_db.py`](scripts/make_fixture_db.py) builds a small database of invented listings, which is what CI builds from.
 
 ## Testing
 
@@ -126,9 +128,17 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 Beyond the tests, two analyses rebuild numbers from jobscout's 2026-11-26 market report and compare them: the role table ([`report_roles_reconciliation.sql`](analyses/report_roles_reconciliation.sql)) and the family totals ([`report_family_totals.sql`](analyses/report_family_totals.sql)). [`compare_with_jobscout.py`](scripts/compare_with_jobscout.py) runs jobscout's own search and role code on the same database and compares posting by posting. On that crawl all 13 role rows and all four totals match, and the script finds the same 10,707 postings with the same roles. The commands are in the README's [Run it](README.md#run-it) section.
 
+### CI on a fixture database
+
+jobscout's real database is never in git, so [CI](.github/workflows/dbt-build.yml) checks out jobscout next to this repo and builds a stand-in. [`make_fixture_db.py`](scripts/make_fixture_db.py) writes 20 invented listings in two crawls through jobscout's own `make_job()`, `upsert()` and `close_missing()`, so the fixture has the schema, fingerprints, rowid order and open/closed flags a real crawl would produce. A hand-written table could quietly differ on any of those, and the de-duplication tie-break depends on rowid order. The listings cover each rule the models depend on: a job on a company board and on HN or Remotive, one title for two cities on one board, a listing closed between crawls, a board that fails to load (it closes nothing), the two lookaround titles, and salaries listed, parsed from text or missing. The script counts each case after building and fails when one drops to zero, and it replaces only a file it made itself (it stamps its databases with SQLite's `PRAGMA application_id`).
+
+CI then runs `sync_seeds.py --check`, `dbt build`, `dbt source freshness` and `compare_with_jobscout.py` on that database. A scheduled run every Monday catches a change in jobscout that this repo hasn't followed yet.
+
+**Trade-off:** the fixture shows the rules hold; it can't show the real numbers, which only a crawl gives. And because CI reads jobscout's main branch, a jobscout commit can turn this repo's build red with no change here. That is on purpose: it is the drift the weekly run exists to catch.
+
 ## Limits
 
 - The fact table is a snapshot of the latest crawl. jobscout updates listings in place, so there is no history of title or salary changes.
-- A fresh clone needs jobscout's database to build; there is no fixture database yet.
+- Real numbers need a jobscout crawl. The CI fixture covers the rules, not the market.
 - The analyses hold the 2026-11-26 report numbers, so after a new crawl they show what changed instead of matching.
 - Role groups come from title keywords, as in jobscout's report, so 7,842 of the 10,707 postings are Unclassified.

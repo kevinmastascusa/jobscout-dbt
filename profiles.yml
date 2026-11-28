@@ -5,7 +5,7 @@ jobscout_dbt:
   outputs:
     dev:
       type: duckdb
-      path: jobscout_warehouse.duckdb
+      path: "{{ env_var('JOBSCOUT_WAREHOUSE', 'jobscout_warehouse.duckdb') }}" # CI builds a fixture warehouse instead
       threads: 4
       extensions:
         - sqlite
