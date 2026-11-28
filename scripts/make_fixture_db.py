@@ -145,6 +145,11 @@ COVERAGE = {
                                     AND last_seen < (SELECT MAX(last_seen) FROM jobs)""",
     "salary parsed from text": "SELECT COUNT(*) FROM jobs WHERE salary_source = 'parsed from text'",
     "listed salary": "SELECT COUNT(*) FROM jobs WHERE salary_source = 'listed'",
+    "open listing with no salary": "SELECT COUNT(*) FROM jobs WHERE active = 1 AND salary_min IS NULL",
+    # the two role patterns RE2 cannot run: (?<!ai/) in BI / Data Warehouse, (?!...) in Cloud / Infrastructure
+    "title that only the (?<!ai/) guard keeps out of BI": "SELECT COUNT(*) FROM jobs WHERE active = 1 AND title LIKE 'AI/BI %'",
+    "title that only the (?!...) guard keeps out of Cloud": """SELECT COUNT(*) FROM jobs WHERE active = 1
+                                                              AND title LIKE '%Data Center%Infrastructure%'""",
     "remote from location text": "SELECT COUNT(*) FROM jobs WHERE remote = 1 AND location NOT LIKE '%remote%'",
 }
 
