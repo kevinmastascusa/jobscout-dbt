@@ -83,9 +83,7 @@ models:
         description: The latest crawl that found the kept listing (UTC).
 
   - name: dim_company
-    description: >
-      One row per company jobscout has stored a listing for, open or closed, keyed by
-      the company half of the fingerprint.
+    description: '{{ doc("dim_company") }}'
     columns:
       - name: company_key
         description: Surrogate key, a hash of company_natural_key.
@@ -106,9 +104,7 @@ models:
         description: The latest crawl that found any of its listings (UTC).
 
   - name: dim_role
-    description: >
-      jobscout's role groups (seed role_patterns, from market.json) with their family,
-      plus an Unclassified member so every posting has a role.
+    description: '{{ doc("dim_role") }}'
     columns:
       - name: role_key
         description: Surrogate key, a hash of role_name.
@@ -131,17 +127,29 @@ models:
         description: The Python regex matched against job titles, case-insensitive.
 
   - name: dim_date
-    description: >
-      One row per day from the earliest date in the listings to the latest crawl.
-      fct_postings uses it twice (posted date, first-seen date).
+    description: '{{ doc("dim_date") }}'
     columns:
       - name: date_key
         description: The date as an integer, yyyymmdd.
         data_tests: [unique, not_null]
       - name: date_day
-        description: The date.
+        description: The calendar date.
         data_tests: [unique, not_null]
+      - name: year
+        description: Four-digit calendar year (for example 2026).
+      - name: quarter
+        description: Calendar quarter of the year, 1 through 4.
+      - name: month
+        description: Calendar month number, 1 (January) through 12 (December).
+      - name: month_name
+        description: Full English month name (for example November).
+      - name: iso_year
+        description: ISO 8601 week-numbering year; pair with iso_week instead of year.
       - name: iso_week
         description: ISO 8601 week number; pair it with iso_year, not year.
       - name: iso_day_of_week
         description: 1 is Monday, 7 is Sunday.
+      - name: day_name
+        description: Full English weekday name (for example Monday).
+      - name: is_weekend
+        description: True for Saturday and Sunday (iso_day_of_week >= 6).

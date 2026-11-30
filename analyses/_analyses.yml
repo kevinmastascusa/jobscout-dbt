@@ -1,0 +1,44 @@
+analyses:
+  - name: report_family_totals
+    description: >
+      Rebuilds the first line of jobscout's 2026-11-26 market report with one GROUP BY
+      ROLLUP over dim_role.role_family, and compares each role family plus the grand
+      total against the published report numbers.
+    columns:
+      - name: role_family
+        description: Role family name (AI, Data, Cloud, Unclassified) or "All open postings" for the ROLLUP grand total.
+      - name: open_postings
+        description: Count of open postings in fct_postings for that family or overall.
+      - name: report_open_postings
+        description: Published count from jobscout's out/market-2026-11-26.md (null for Unclassified, which the report omits).
+      - name: matches_report
+        description: True when open_postings equals report_open_postings; false after a new crawl changes the counts.
+
+  - name: report_roles_reconciliation
+    description: >
+      Rebuilds the Roles table of jobscout's 2026-11-26 market report from fct_postings
+      and dim_role (excluding Unclassified) using round_even() to match Python's round(),
+      and compares each metric with out/market-2026-11-26.md.
+    columns:
+      - name: role_family
+        description: Role family name (AI, Data or Cloud).
+      - name: role_name
+        description: Role group name, as listed in the market report.
+      - name: open_jobs
+        description: Count of open postings in fct_postings for this role group.
+      - name: report_open_jobs
+        description: Published open job count from out/market-2026-11-26.md.
+      - name: remote_pct
+        description: Percentage of postings in this role marked remote, rounded with round_even().
+      - name: report_remote_pct
+        description: Published remote percentage from out/market-2026-11-26.md.
+      - name: median_salary_usd
+        description: Median salary_mid_usd across postings with listed or parsed salaries, rounded with round_even().
+      - name: report_median_salary_usd
+        description: Published median salary in USD from out/market-2026-11-26.md.
+      - name: salary_n
+        description: Number of postings in this role that have a non-null salary_mid_usd.
+      - name: report_salary_n
+        description: Published salary sample size from out/market-2026-11-26.md.
+      - name: matches_report
+        description: True when all four metrics match the 2026-11-26 report row.

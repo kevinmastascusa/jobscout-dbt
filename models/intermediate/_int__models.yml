@@ -1,16 +1,47 @@
 models:
   - name: int_postings_deduped
-    description: >
-      One row per open posting: open listings that share a fingerprint collapse into
-      one, keeping the best source and then the earliest-stored copy, the same rule as
-      jobscout's store.search(). The surviving listing keeps all of its columns.
+    description: '{{ doc("int_postings_deduped") }}'
     columns:
       - name: job_id
         description: The listing kept to represent the posting.
         data_tests: [unique, not_null]
+      - name: source_rowid
+        description: SQLite rowid of the kept listing, used to break ties in favor of the earliest-stored copy.
+      - name: source_system
+        description: Source connector of the kept listing (greenhouse, lever, ashby, workable, hn or remotive).
+      - name: board_id
+        description: Company job board of the kept listing (for example lever:acme); null for HN and Remotive.
+      - name: company_name
+        description: Display company name from the kept listing.
+      - name: company_natural_key
+        description: '{{ doc("company_natural_key") }}'
+      - name: title
+        description: Job title from the kept listing.
+      - name: location
+        description: Location text from the kept listing.
+      - name: is_remote
+        description: Remote flag from the kept listing.
+      - name: description
+        description: Plain-text job description from the kept listing.
+      - name: url
+        description: Link to the kept listing.
+      - name: salary_min_usd
+        description: Low end of the yearly salary range in USD from the kept listing, when present.
+      - name: salary_max_usd
+        description: High end of the yearly salary range in USD from the kept listing, when present.
+      - name: salary_source
+        description: '"listed" or "parsed from text" from the kept listing; null when there is no salary.'
       - name: fingerprint
         description: '{{ doc("fingerprint") }}'
         data_tests: [unique, not_null]
+      - name: posted_at
+        description: Posted or last-updated timestamp of the kept listing (UTC).
+      - name: first_seen_at
+        description: Timestamp of the crawl that first found the kept listing (UTC).
+      - name: last_seen_at
+        description: Timestamp of the latest crawl that saw the kept listing (UTC).
+      - name: is_active
+        description: Always true here because closed listings are filtered out before deduplication.
       - name: source_priority
         description: Rank of the kept listing's source (0 is best). Sources missing from the seed rank 9.
         data_tests: [not_null]
@@ -19,10 +50,7 @@ models:
         data_tests: [not_null]
 
   - name: int_posting_roles
-    description: >
-      Each open posting's role group, from jobscout's title patterns (seed role_patterns),
-      first match wins. A Python model, because two patterns use regex lookarounds that
-      DuckDB's RE2 engine cannot run. role_name is null when no pattern matches.
+    description: '{{ doc("int_posting_roles") }}'
     data_tests:
       - dbt_utils.equal_rowcount:
           arguments:

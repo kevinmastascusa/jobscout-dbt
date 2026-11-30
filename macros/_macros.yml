@@ -1,0 +1,9 @@
+macros:
+  - name: date_key
+    description: >
+      Converts a date or timestamp expression into a yyyymmdd integer key matching
+      dim_date.date_key.
+    arguments:
+      - name: column
+        type: string
+        description: SQL column or expression to cast to date and format as YYYYMMDD integer.

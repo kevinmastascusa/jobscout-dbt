@@ -18,3 +18,36 @@ sources:
           freshness:
             warn_after: { count: 3, period: day }
             error_after: { count: 14, period: day }
+        columns:
+          - name: id
+            description: Primary key in jobscout's SQLite table, prefixed with source and board token (for example greenhouse:acme:123 or hn:456).
+          - name: source
+            description: Source connector name (greenhouse, lever, ashby, workable, hn or remotive).
+          - name: company
+            description: Company display name as returned by the source.
+          - name: title
+            description: Job title as returned by the source.
+          - name: location
+            description: Location text as returned by the source.
+          - name: remote
+            description: Integer flag (1 remote, 0 not remote) set by the board or inferred from location and title.
+          - name: description
+            description: Full job description stripped to plain text.
+          - name: url
+            description: Public link to the listing.
+          - name: posted
+            description: ISO-8601 timestamp text when the source says the job was posted or last updated.
+          - name: salary_min
+            description: Low end of the annual USD salary range, or null when missing or outside valid bounds.
+          - name: salary_max
+            description: High end of the annual USD salary range, or null when missing or outside valid bounds.
+          - name: salary_source
+            description: '"listed" for structured board compensation, "parsed from text" when extracted from the description, or null.'
+          - name: fingerprint
+            description: '{{ doc("fingerprint") }}'
+          - name: first_seen
+            description: ISO-8601 UTC timestamp text of the crawl that first inserted the listing.
+          - name: last_seen
+            description: ISO-8601 UTC timestamp text of the latest crawl that saw the listing.
+          - name: active
+            description: Integer flag (1 open, 0 closed after disappearing from its board on a later crawl).

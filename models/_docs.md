@@ -48,3 +48,50 @@ salary range and midpoint, the remote flag and `listing_count`.
 The grain matches the `count` that jobscout's `store.search()` returns with no filters,
 so `count(*)` here is the report's "total" and counts by `dim_role` are its role table.
 {% enddocs %}
+
+{% docs int_postings_deduped %}
+One row per open posting: open listings that share a fingerprint collapse into one row,
+keeping the copy jobscout's `store.search()` keeps.
+
+Tie-breaking order per fingerprint:
+1. Lowest `source_priority` (company boards 0, Remotive 1, HN 2; unlisted sources rank 9).
+2. Lowest `source_rowid` (the listing jobscout stored first, matching SQLite's table scan).
+
+The surviving listing keeps all 19 staging columns, plus `source_priority` and
+`listing_count` (how many open listings collapsed into this posting). Closed listings
+(`is_active = false`) are filtered out before ranking.
+{% enddocs %}
+
+{% docs int_posting_roles %}
+One row per open posting with the first matching role group from `role_patterns`
+(ordered by `match_order`), or null when no pattern matches.
+
+Implemented as a Python model because two patterns in jobscout's `market.json` use regex
+lookarounds (`(?<!ai/)` in BI / Data Warehouse and a `(?!...)` guard in Cloud /
+Infrastructure) that DuckDB's RE2 engine cannot run. Using Python's `re` module keeps
+classifications identical to `jobscout.classify()`.
+{% enddocs %}
+
+{% docs dim_company %}
+One row per company jobscout has ever stored a listing for, open or closed, keyed by
+`company_natural_key` (the company half of the fingerprint).
+
+The display `company_name` is the spelling used most often across that company's listings
+(ties break alphabetically). `board_count` counts distinct company job boards crawled for
+the company and is 0 when the company appears only on HN or Remotive.
+{% enddocs %}
+
+{% docs dim_role %}
+One row per role group from the `role_patterns` seed (copied from jobscout's
+`market.json`), plus one `Unclassified` catch-all row so every posting in `fct_postings`
+resolves to a valid `role_key` and inner joins never drop postings.
+{% enddocs %}
+
+{% docs dim_date %}
+One row per calendar day from the earliest `posted_at` or `first_seen_at` in
+`stg_jobscout__jobs` through the latest `last_seen_at`, generated with no gaps.
+
+Used as a role-playing dimension by `fct_postings`, which joins to `date_key` twice:
+through `posted_date_key` (when the source says the job was posted or updated) and
+`first_seen_date_key` (when jobscout first crawled the kept listing).
+{% enddocs %}
