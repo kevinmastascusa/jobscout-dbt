@@ -404,7 +404,7 @@ def main() -> int:
         "schema_version": SCHEMA_VERSION,
         "generated_by": "scripts/mutation_results.py",
         "about": "Mutation runs on jobscout-dbt, 2026-12-09: each mutant is one planted bug in one model line, "
-                 "built on the CI fixture before and after the tests added on branch claude/test-gaps-2026-12-09. "
+                 "built on the CI fixture before and after the tests added in d4f0d92 and 2917a4d. "
                  "See docs/mutation-testing.md and docs/mutation-results-schema.md.",
         "states": {s: {**commits[s],
                        "data_tests": sum(1 for e in catalogs[s].values() if e["kind"] != "unit"),

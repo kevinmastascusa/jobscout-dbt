@@ -1,7 +1,7 @@
 {
  "schema_version": 1,
  "generated_by": "scripts/mutation_results.py",
- "about": "Mutation runs on jobscout-dbt, 2026-12-09: each mutant is one planted bug in one model line, built on the CI fixture before and after the tests added on branch claude/test-gaps-2026-12-09. See docs/mutation-testing.md and docs/mutation-results-schema.md.",
+ "about": "Mutation runs on jobscout-dbt, 2026-12-09: each mutant is one planted bug in one model line, built on the CI fixture before and after the tests added in d4f0d92 and 2917a4d. See docs/mutation-testing.md and docs/mutation-results-schema.md.",
  "states": {
   "before": {
    "commit": "b034a33b570088450a495deb2acd9f320f3055cc",
