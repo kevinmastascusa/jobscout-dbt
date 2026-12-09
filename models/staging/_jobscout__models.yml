@@ -1,6 +1,11 @@
 models:
   - name: stg_jobscout__jobs
     description: '{{ doc("stg_jobscout__jobs") }}'
+    data_tests:
+      # a listing cannot be last seen before the crawl that first stored it
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "first_seen_at <= last_seen_at"
     columns:
       - name: job_id
         description: jobscout's id for the listing, for example greenhouse:acme:123 or hn:456.
@@ -62,3 +67,41 @@ models:
       - name: is_active
         description: False once a crawl of the listing's board no longer finds it.
         data_tests: [not_null]
+
+unit_tests:
+  - name: staging_reads_boards_company_keys_flags_and_utc_times
+    description: >
+      One listing per source. Company boards get a board id (source and board token from
+      the listing id); HN and Remotive get none. The company key is the company half of
+      the fingerprint, not the title half. jobscout's 0/1 remote and active flags become
+      booleans, in all four combinations. Times become UTC: an offset of -05:00 moves the
+      clock forward five hours, and a Remotive date with no offset is read as UTC.
+    model: stg_jobscout__jobs
+    given:
+      # SQL rather than rows, because staging reads SQLite's rowid, which no fixture column can mock
+      - input: source('jobscout', 'jobs')
+        format: sql
+        rows: |
+          select
+              rowid, id, source, company,
+              null::varchar as title, null::varchar as location, remote,
+              null::varchar as description, null::varchar as url, posted,
+              null::double as salary_min, null::double as salary_max, null::varchar as salary_source,
+              fingerprint, first_seen, last_seen, active
+          from (values
+              (1, 'greenhouse:acme:101', 'greenhouse', 'Acme Inc.', 'acme|senior data engineer', 1, 1, '2026-11-20T23:30:00-05:00'),
+              (2, 'lever:globex:a1', 'lever', 'Globex', 'globex|etl developer', 0, 1, '2026-11-20T09:00:00+00:00'),
+              (3, 'ashby:initech:f1', 'ashby', 'Initech', 'initech|data scientist', 0, 0, '2026-11-20T09:00:00+00:00'),
+              (4, 'workable:umbrella:QA1', 'workable', 'Umbrella Health', 'umbrella health|data quality analyst', 1, 0, '2026-11-20T09:00:00+00:00'),
+              (5, 'hn:9001', 'hn', 'Acme', 'acme|senior data engineer', 1, 1, '2026-11-20T09:00:00+00:00'),
+              (6, 'remotive:7001', 'remotive', 'Globex', 'globex|etl developer', 0, 1, '2026-11-19T10:00:00')
+          ) as jobs (rowid, id, source, company, fingerprint, remote, active, posted)
+          cross join (values ('2026-11-21T06:00:00+00:00', '2026-11-28T06:00:00+00:00')) as crawls (first_seen, last_seen)
+    expect:
+      rows:
+        - { job_id: "greenhouse:acme:101", board_id: "greenhouse:acme", company_natural_key: acme, is_remote: true, is_active: true, posted_at: "2026-11-21 04:30:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { job_id: "lever:globex:a1", board_id: "lever:globex", company_natural_key: globex, is_remote: false, is_active: true, posted_at: "2026-11-20 09:00:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { job_id: "ashby:initech:f1", board_id: "ashby:initech", company_natural_key: initech, is_remote: false, is_active: false, posted_at: "2026-11-20 09:00:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { job_id: "workable:umbrella:QA1", board_id: "workable:umbrella", company_natural_key: umbrella health, is_remote: true, is_active: false, posted_at: "2026-11-20 09:00:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { job_id: "hn:9001", board_id: null, company_natural_key: acme, is_remote: true, is_active: true, posted_at: "2026-11-20 09:00:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { job_id: "remotive:7001", board_id: null, company_natural_key: globex, is_remote: false, is_active: true, posted_at: "2026-11-19 10:00:00", first_seen_at: "2026-11-21 06:00:00", last_seen_at: "2026-11-28 06:00:00" }

@@ -5,6 +5,10 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "salary_min_usd <= salary_max_usd"
+      # a midpoint lies inside its range (null midpoints pass: no range, nothing to check)
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "salary_mid_usd between salary_min_usd and salary_max_usd"
     columns:
       - name: posting_key
         description: Surrogate key, a hash of the fingerprint.
@@ -84,6 +88,10 @@ models:
 
   - name: dim_company
     description: '{{ doc("dim_company") }}'
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "first_seen_at <= last_seen_at"
     columns:
       - name: company_key
         description: Surrogate key, a hash of company_natural_key.
@@ -153,3 +161,45 @@ models:
         description: Full English weekday name (for example Monday).
       - name: is_weekend
         description: True for Saturday and Sunday (iso_day_of_week >= 6).
+
+unit_tests:
+  - name: dim_company_aggregates_its_listings
+    description: >
+      Acme has four listings: three under the name Acme Inc. on two company boards
+      (greenhouse twice, lever once) and one HN listing under Acme. The name used most
+      wins, each source and each board counts once, and the company's span runs from the
+      earliest first sighting to the latest last sighting, which come from different
+      listings. Globex is on HN only, under two names used once each, so the alphabetically
+      first name wins and it has no boards.
+    model: dim_company
+    given:
+      - input: ref('stg_jobscout__jobs')
+        rows:
+          - { job_id: "greenhouse:acme:1", source_system: greenhouse, board_id: "greenhouse:acme", company_name: "Acme Inc.", company_natural_key: acme, first_seen_at: "2026-11-05 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+          - { job_id: "greenhouse:acme:2", source_system: greenhouse, board_id: "greenhouse:acme", company_name: "Acme Inc.", company_natural_key: acme, first_seen_at: "2026-11-12 06:00:00", last_seen_at: "2026-11-19 06:00:00" }
+          - { job_id: "lever:acme:3", source_system: lever, board_id: "lever:acme", company_name: "Acme Inc.", company_natural_key: acme, first_seen_at: "2026-11-19 06:00:00", last_seen_at: "2026-11-26 06:00:00" }
+          - { job_id: "hn:4", source_system: hn, board_id: null, company_name: "Acme", company_natural_key: acme, first_seen_at: "2026-11-01 06:00:00", last_seen_at: "2026-11-08 06:00:00" }
+          - { job_id: "hn:5", source_system: hn, board_id: null, company_name: "Globex Corp", company_natural_key: globex, first_seen_at: "2026-11-10 06:00:00", last_seen_at: "2026-11-10 06:00:00" }
+          - { job_id: "hn:6", source_system: hn, board_id: null, company_name: "Globex", company_natural_key: globex, first_seen_at: "2026-11-15 06:00:00", last_seen_at: "2026-11-20 06:00:00" }
+    expect:
+      rows:
+        - { company_natural_key: acme, company_name: "Acme Inc.", source_systems: "greenhouse, hn, lever", board_count: 2, first_seen_at: "2026-11-01 06:00:00", last_seen_at: "2026-11-28 06:00:00" }
+        - { company_natural_key: globex, company_name: "Globex", source_systems: "hn", board_count: 0, first_seen_at: "2026-11-10 06:00:00", last_seen_at: "2026-11-20 06:00:00" }
+
+  - name: dim_date_marks_saturday_and_sunday_as_weekend
+    description: >
+      One listing posted on Thursday 2026-11-26, first seen on Friday and last seen on
+      Monday 2026-11-30. The calendar runs from the posting day to the last crawl day, and
+      only Saturday and Sunday are weekend days.
+    model: dim_date
+    given:
+      - input: ref('stg_jobscout__jobs')
+        rows:
+          - { job_id: "hn:1", posted_at: "2026-11-26 09:00:00", first_seen_at: "2026-11-27 06:00:00", last_seen_at: "2026-11-30 06:00:00" }
+    expect:
+      rows:
+        - { date_key: 20261126, date_day: "2026-11-26", day_name: Thursday, iso_day_of_week: 4, is_weekend: false }
+        - { date_key: 20261127, date_day: "2026-11-27", day_name: Friday, iso_day_of_week: 5, is_weekend: false }
+        - { date_key: 20261128, date_day: "2026-11-28", day_name: Saturday, iso_day_of_week: 6, is_weekend: true }
+        - { date_key: 20261129, date_day: "2026-11-29", day_name: Sunday, iso_day_of_week: 7, is_weekend: true }
+        - { date_key: 20261130, date_day: "2026-11-30", day_name: Monday, iso_day_of_week: 1, is_weekend: false }
