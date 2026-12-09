@@ -67,11 +67,11 @@ From [lines 23 to 34](../models/intermediate/int_postings_deduped.sql#L23-L34):
     ) = 1
 ```
 
-## 5. A unit test that pins the rule: [`dedup_keeps_best_source_then_first_stored`](../models/intermediate/_int__models.yml#L48-L72)
+## 5. A unit test that pins the rule: [`dedup_keeps_best_source_then_first_stored`](../models/intermediate/_int__models.yml#L76-L100)
 
 Six mock listings cover the cases: an HN copy loses to board copies, the earlier-stored board copy wins, a closed listing is ignored, and a source missing from the priority seed ranks below HN.
 
-From [lines 59 to 72](../models/intermediate/_int__models.yml#L59-L72):
+From [lines 87 to 100](../models/intermediate/_int__models.yml#L87-L100):
 
 ```yaml
           - { job_id: "hn:1", source_rowid: 1, source_system: hn, fingerprint: "acme|data engineer", is_active: true }

@@ -112,12 +112,19 @@ Good places to start:
 
 ## Tests
 
-`dbt build` runs 72 data tests and 1 unit test.
+`dbt build` runs 76 data tests and 5 unit tests.
 
-- **Generic tests:** `unique` and `not_null` on every key, `accepted_values` for sources, salary sources and role families, `relationships` from every fact key to its dimension, `dbt_utils.equal_rowcount` between the dedup and role models, and `dbt_utils.expression_is_true` for `salary_min_usd <= salary_max_usd`.
-- **Singular tests** in `tests/`: every open listing reaches `fct_postings`, and `listing_count` sums to the number of open listings. Together with `unique` on the fingerprint, these show that de-duplication merges listings without dropping or double counting any.
-- **A unit test** on `int_postings_deduped` with six mock listings: a company board copy beats HN, the earlier-stored board copy beats the later one, a closed listing is ignored, and a source missing from the priority seed ranks last. Reversing the rowid tie-break makes it fail.
+- **Generic tests:** `unique` and `not_null` on every key, `accepted_values` for sources, salary sources and role families, `relationships` from every fact key to its dimension, `dbt_utils.equal_rowcount` between the dedup and role models, and `dbt_utils.expression_is_true` for `salary_min_usd <= salary_max_usd`, for the midpoint lying inside that range, and for `first_seen_at <= last_seen_at` on listings and companies.
+- **Singular tests** in `tests/`: every open listing reaches `fct_postings`, and `listing_count` sums to the number of open listings. Together with `unique` on the fingerprint, these show that de-duplication merges listings without dropping or double counting any. A third keeps every `*_at` column a plain UTC `TIMESTAMP`, so a reader in another time zone sees the same dates.
+- **Unit tests** with mock rows:
+  - `int_postings_deduped`, six listings: a company board copy beats HN, the earlier-stored board copy beats the later one, a closed listing is ignored, and a source missing from the priority seed ranks last. Reversing the rowid tie-break makes it fail.
+  - `stg_jobscout__jobs`, one listing per source: board ids, the company half of the fingerprint, the 0/1 remote and active flags, and times converted to UTC.
+  - `dim_company`: the most-used display name, each source and board counted once, and the span from the earliest first sighting to the latest last sighting.
+  - `dim_date`: only Saturday and Sunday are weekend days.
+  - `fct_postings`: the salary midpoint is null when an end is missing or 0, as in jobscout's report.
 - **Source freshness:** `dbt source freshness` warns when the newest crawl is more than 3 days old and errors after 14.
+
+[Mutation testing](docs/mutation-testing.md) measures what these tests catch. Planting small logic bugs in the models one at a time, 19 of the 31 that change the output passed the earlier 73 tests. All 19 fail the build now.
 
 ### CI
 

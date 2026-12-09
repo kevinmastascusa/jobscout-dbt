@@ -89,7 +89,7 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 ### Hash surrogate keys, computed on both sides
 
-**What:** the fact computes its keys from natural keys with `dbt_utils.generate_surrogate_key` ([`final`](models/marts/fct_postings.sql#L18-L57)), and each dimension computes the same hash, for example [`dim_company.sql`](models/marts/dim_company.sql#L42-L52). `relationships` tests check that every fact key exists in its dimension ([`_marts__models.yml`](models/marts/_marts__models.yml#L18-L49)).
+**What:** the fact computes its keys from natural keys with `dbt_utils.generate_surrogate_key` ([`final`](models/marts/fct_postings.sql#L18-L57)), and each dimension computes the same hash, for example [`dim_company.sql`](models/marts/dim_company.sql#L42-L52). `relationships` tests check that every fact key exists in its dimension ([`_marts__models.yml`](models/marts/_marts__models.yml#L22-L53)).
 **Effect:** the fact and the dimensions don't read each other, so dbt can build them in parallel.
 **Trade-off:** the hashing expression is repeated in several models. If one side changes, only the `relationships` tests catch it.
 
@@ -121,10 +121,12 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 
 `dbt build` runs each model's tests as part of the build:
 
-- generic tests in the model YAML files: `unique` and `not_null` on keys, `accepted_values` on sources and families, `relationships` from every fact key to its dimension, `dbt_utils.equal_rowcount` between the two intermediate models ([`_int__models.yml`](models/intermediate/_int__models.yml#L26-L29)) and `dbt_utils.expression_is_true` on salary ranges ([`_marts__models.yml`](models/marts/_marts__models.yml#L4-L7));
-- a [unit test](models/intermediate/_int__models.yml#L48-L72) on the de-duplication rule, with six mock listings;
-- two singular tests: every open listing reaches the fact ([test](tests/assert_every_open_listing_reaches_fct_postings.sql)), and the absorbed listings add up to every open listing ([test](tests/assert_listing_counts_add_up.sql));
+- generic tests in the model YAML files: `unique` and `not_null` on keys, `accepted_values` on sources and families, `relationships` from every fact key to its dimension, `dbt_utils.equal_rowcount` between the two intermediate models ([`_int__models.yml`](models/intermediate/_int__models.yml#L54-L57)) and `dbt_utils.expression_is_true` on salary ranges and midpoints ([`_marts__models.yml`](models/marts/_marts__models.yml#L4-L11)) and on first and last sightings ([staging](models/staging/_jobscout__models.yml#L5-L8), [companies](models/marts/_marts__models.yml#L91-L94));
+- five unit tests with mock rows: the de-duplication rule ([`_int__models.yml`](models/intermediate/_int__models.yml#L76-L100)); staging's board ids, company keys, flags and UTC times ([`_jobscout__models.yml`](models/staging/_jobscout__models.yml#L71-L107)); and the salary midpoint, the company aggregates and the weekend flag ([`_marts__models.yml`](models/marts/_marts__models.yml#L165-L231));
+- three singular tests: every open listing reaches the fact ([test](tests/assert_every_open_listing_reaches_fct_postings.sql)), the absorbed listings add up to every open listing ([test](tests/assert_listing_counts_add_up.sql)), and every `*_at` column is a plain UTC `TIMESTAMP` ([test](tests/assert_timestamps_are_utc_without_time_zone.sql));
 - source freshness limits on jobscout's table: a warning after 3 days without a crawl, an error after 14 ([`_jobscout__sources.yml`](models/staging/_jobscout__sources.yml#L16-L20)).
+
+How much the tests catch is measured in [mutation-testing.md](docs/mutation-testing.md): small logic bugs planted in the models one at a time, each run through `dbt build` on the fixture. The staging, company, calendar and midpoint unit tests came out of that run: it found logic bugs the data tests let through.
 
 Beyond the tests, two analyses rebuild numbers from jobscout's 2026-11-26 market report and compare them: the role table ([`report_roles_reconciliation.sql`](analyses/report_roles_reconciliation.sql)) and the family totals ([`report_family_totals.sql`](analyses/report_family_totals.sql)). [`compare_with_jobscout.py`](scripts/compare_with_jobscout.py) runs jobscout's own search and role code on the same database and compares posting by posting. On that crawl all 13 role rows and all four totals match, and the script finds the same 10,707 postings with the same roles. The commands are in the README's [Run it](README.md#run-it) section.
 
