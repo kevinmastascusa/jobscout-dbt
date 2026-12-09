@@ -2,7 +2,7 @@
 
 Do this repo's tests catch logic bugs, or only broken keys and nulls? To find out, small bugs were planted in the SQL models one at a time, and `dbt build` was run on the CI fixture after each one. A planted bug that makes the build fail is **killed**. One that leaves the build green is a **survivor**: a bug that would ship.
 
-Before the tests added on this branch, 19 of the 31 planted bugs that change the output survived all 73 tests. After, all 19 fail the build. Every number below was measured on this repo and its 20-listing fixture; none is an estimate.
+Before the tests added on this branch, 19 of the 31 planted bugs that change the output survived all 73 tests. After, all 19 fail the build. An off-the-shelf profiler, Recce's profile diff, flags 16 of the 19 for a reviewer to look at. Every number below was measured on this repo and its 20-listing fixture; none is an estimate.
 
 ## Two runs
 
@@ -103,6 +103,23 @@ The after score adds run 2's 19 to run 1's 12. Run 2 did not repeat those 12. Ev
 Each test states a rule the models are meant to follow, taken from the model docs, the SQL comments or jobscout's own code, rather than the symptom of one mutant. The midpoint rule, for example, is jobscout's `median_salary()`, which skips a missing or zero end.
 
 The four new unit tests catch 16 of the 19 survivors. The other three are a type change that only a test on column types can see.
+
+## Next to a profiler
+
+Could a data profiler have caught the 19 without new tests? [Recce](https://github.com/DataRecce/recce) (1.75.0, open source, run locally with no account and its telemetry switched off) compares two builds of a dbt project. Its profile diff computes, for every column of a model, the type, row count, share of nulls, distinct count and share, whether the column is unique, and the min, max, mean and median, then reports a check as a mismatch when any of these differ.
+
+For each survivor, the unmutated `b034a33` was built into a `base` schema and the mutant into `main` of the same DuckDB file, and `recce run` ran one profile diff per mart. A control run with no mutation reported no mismatch.
+
+| Detector | Survivors flagged | What it is |
+|---|---:|---|
+| Tests at `b034a33` (72 data, 1 unit) | 0 of 19 | pass or fail inside `dbt build` |
+| Recce profile diff of the four marts | 16 of 19 | a review aid: a known-good build against the new one |
+| Run 1's summary profile (row counts, null counts, numeric sums) | 8 of 19 | a review aid, from run 1 |
+| Tests at `2917a4d` (76 data, 5 unit) | 19 of 19 | pass or fail inside `dbt build` |
+
+- **What Recce sees that row counts and sums miss.** The type change in M06 to M08 (`data_type`, and the min and max, which now carry a time zone). The share of true values in a boolean, so an inverted `is_remote` (M04) and a shifted weekend (M45, M46) show up even though no row, null or distinct count moves. The latest first sighting replacing the earliest (M36), through the column's max and distinct count.
+- **What it misses: M31, M34 and M37.** Each one changes values without changing any column's summary. Acme Inc. becomes Acme (M31) and a source list repeats a name (M34), but the number of distinct names and lists stays the same, and Recce takes no min or max of text. In M37 each company's last sighting moves earlier, yet the earliest and latest across all companies and the number of distinct values stay the same.
+- **A profile diff is not a test.** It needs a trusted build to compare against, and it flags every change, intended or not; deciding which flag is a bug is left to whoever reads it. The tests fail the build on their own, with no base build and no reader.
 
 ## What the tests still miss
 
