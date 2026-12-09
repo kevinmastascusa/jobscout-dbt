@@ -163,6 +163,32 @@ models:
         description: True for Saturday and Sunday (iso_day_of_week >= 6).
 
 unit_tests:
+  - name: fct_postings_midpoint_needs_both_salary_ends
+    description: >
+      The salary midpoint is the mean of the two ends, and only when both are given and
+      neither is 0, as in jobscout's median_salary(): one end missing, either end 0 or no
+      salary at all leaves it null. jobscout's sane_annual_usd() makes these cases rare and
+      the fixture has none of them, so only this test sees the rule.
+    model: fct_postings
+    given:
+      - input: ref('int_postings_deduped')
+        rows:
+          - { job_id: "greenhouse:acme:1", fingerprint: "acme|data engineer", company_natural_key: acme, salary_min_usd: 150000, salary_max_usd: 190000 }
+          - { job_id: "greenhouse:acme:2", fingerprint: "acme|analytics engineer", company_natural_key: acme, salary_min_usd: 110000, salary_max_usd: null }
+          - { job_id: "lever:globex:3", fingerprint: "globex|etl developer", company_natural_key: globex, salary_min_usd: 0, salary_max_usd: 120000 }
+          - { job_id: "lever:globex:4", fingerprint: "globex|data analyst", company_natural_key: globex, salary_min_usd: 95000, salary_max_usd: 0 }
+          - { job_id: "hn:5", fingerprint: "hooli|data platform engineer", company_natural_key: hooli, salary_min_usd: null, salary_max_usd: null }
+      - input: ref('int_posting_roles')
+        rows:
+          - { job_id: "greenhouse:acme:1", role_name: null }
+    expect:
+      rows:
+        - { listing_id: "greenhouse:acme:1", salary_mid_usd: 170000 }
+        - { listing_id: "greenhouse:acme:2", salary_mid_usd: null }
+        - { listing_id: "lever:globex:3", salary_mid_usd: null }
+        - { listing_id: "lever:globex:4", salary_mid_usd: null }
+        - { listing_id: "hn:5", salary_mid_usd: null }
+
   - name: dim_company_aggregates_its_listings
     description: >
       Acme has four listings: three under the name Acme Inc. on two company boards
