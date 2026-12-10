@@ -1,0 +1,40 @@
+name: dev container
+
+# Creates the dev container the way GitHub Codespaces and VS Code do: it pulls
+# the image, starts the container and lets it run .devcontainer/setup.sh. Then
+# it runs dbt inside the container, as a terminal there would. That only works
+# if the setup script installed dbt and built the fixture, and if the
+# container's PATH and its three variables point at them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out jobscout-dbt
+        uses: actions/checkout@v5
+
+      # devcontainers/ci is the Dev Containers project's own action. It reads
+      # .devcontainer/devcontainer.json and fails this job if the setup script
+      # fails. Nothing is pushed to a container registry.
+      - name: Create the dev container, then run dbt inside it
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -e
+            dbt build
+            python scripts/compare_with_jobscout.py

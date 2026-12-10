@@ -73,6 +73,8 @@ The rule lives in [`ranked`](models/intermediate/int_postings_deduped.sql#L21-L3
 | [`scripts/make_fixture_db.py`](scripts/make_fixture_db.py) | builds a small jobscout database of invented listings with jobscout's own code, for CI |
 | [`.github/workflows/dbt-build.yml`](.github/workflows/dbt-build.yml) | CI: seed check, fixture, `dbt build`, freshness and the jobscout comparison, on every push and pull request and every Monday |
 | [`.github/workflows/docs.yml`](.github/workflows/docs.yml) | builds the dbt docs site from the same fixture on every pull request, and publishes it to GitHub Pages on every push to main |
+| [`.devcontainer/`](.devcontainer) | the dev container: a Python 3.13 image and the setup script that builds the fixture warehouse when the container is created |
+| [`.github/workflows/devcontainer.yml`](.github/workflows/devcontainer.yml) | creates the dev container on every pull request and every push to main, then runs `dbt build` and the jobscout comparison inside it |
 
 ## Design decisions and trade-offs
 

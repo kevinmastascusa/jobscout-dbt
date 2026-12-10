@@ -2,6 +2,7 @@
 
 [![dbt build](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml/badge.svg)](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml)
 [![dbt docs](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/docs.yml/badge.svg)](https://kevinmastascusa.github.io/jobscout-dbt/)
+[![dev container](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/devcontainer.yml/badge.svg)](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/devcontainer.yml)
 
 A dbt project that models the job postings collected by jobscout, a job-board crawler, as a small star schema in DuckDB, and checks the result against jobscout's own market report. It runs locally with no cloud account and no credentials. jobscout's SQLite database is attached read-only, and no job data is copied into this repo.
 
@@ -144,6 +145,8 @@ The Monday run is there because jobscout can change without a commit here: a new
 
 A second workflow, [dbt docs](.github/workflows/docs.yml), builds the docs site on every pull request and publishes it to GitHub Pages on every push to main.
 
+A third workflow, [dev container](.github/workflows/devcontainer.yml), creates the dev container on every pull request and every push to main, and runs `dbt build` inside it (see [In a codespace](#in-a-codespace)).
+
 ## Checking it against jobscout
 
 1. `analyses/report_roles_reconciliation.sql` rebuilds the Roles table of jobscout's report (open jobs, remote share, median listed salary and how many salaries it uses) and compares each row with `out/market-2026-11-26.md`. All 13 rows match. It rounds with `round_even()`, because Python's `round()` sends halves to the even neighbour.
@@ -204,6 +207,14 @@ python scripts/compare_with_jobscout.py
 ```
 
 Clear both variables afterwards (`Remove-Item Env:JOBSCOUT_DB, Env:JOBSCOUT_WAREHOUSE`) to go back to the real crawl.
+
+### In a codespace
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/kevinmastascusa/jobscout-dbt)
+
+The repo has a [dev container](.devcontainer/devcontainer.json): a description of a ready-made Linux environment that GitHub Codespaces and VS Code can start. Creating it runs [`setup.sh`](.devcontainer/setup.sh), which clones jobscout into a git-ignored `.jobscout` folder, installs the pinned packages into `.venv`, builds the fixture and runs `dbt build` and the comparison with jobscout. The container sets the two fixture variables above, so it opens on a warehouse built from the invented listings.
+
+GitHub Actions checks the dev container on every pull request: the [dev container workflow](.github/workflows/devcontainer.yml) creates it with the Dev Containers project's own action, lets `setup.sh` finish, and then runs `dbt build` and the comparison with jobscout inside it.
 
 ## Limits
 

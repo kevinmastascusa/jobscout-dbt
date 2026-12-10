@@ -13,3 +13,6 @@ logs/
 # Python
 .venv/
 __pycache__/
+
+# jobscout's code, cloned here by the dev container (.devcontainer/setup.sh)
+.jobscout/

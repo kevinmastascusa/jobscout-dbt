@@ -1,0 +1,13 @@
+{
+  "name": "jobscout-dbt",
+  "image": "mcr.microsoft.com/devcontainers/python:3.13",
+  "containerEnv": {
+    "JOBSCOUT_DIR": "${containerWorkspaceFolder}/.jobscout",
+    "JOBSCOUT_DB": "fixture/jobs.db",
+    "JOBSCOUT_WAREHOUSE": "fixture/warehouse.duckdb"
+  },
+  "remoteEnv": {
+    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh"
+}
