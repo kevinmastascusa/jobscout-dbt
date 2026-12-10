@@ -147,6 +147,8 @@ A second workflow, [dbt docs](.github/workflows/docs.yml), builds the docs site 
 
 A third workflow, [dev container](.github/workflows/devcontainer.yml), creates the dev container on every pull request and every push to main, and runs `dbt build` inside it (see [In a codespace](#in-a-codespace)).
 
+[Dependabot](.github/dependabot.yml) looks for newer versions once a month and opens one pull request for the four pinned packages and one for the actions the workflows use, so the build tests each set of updates together.
+
 ## Checking it against jobscout
 
 1. `analyses/report_roles_reconciliation.sql` rebuilds the Roles table of jobscout's report (open jobs, remote share, median listed salary and how many salaries it uses) and compares each row with `out/market-2026-11-26.md`. All 13 rows match. It rounds with `round_even()`, because Python's `round()` sends halves to the even neighbour.

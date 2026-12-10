@@ -1,0 +1,23 @@
+# Dependabot looks for newer versions once a month. Each group below arrives as
+# one pull request, so the dbt build checks the new versions together.
+version: 2
+updates:
+  # The pinned packages in requirements.txt: dbt Core, dbt-duckdb, DuckDB and pandas.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python-packages:
+        patterns:
+          - "*"
+
+  # The actions the workflows in .github/workflows use.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
