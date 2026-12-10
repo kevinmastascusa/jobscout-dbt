@@ -1,0 +1,130 @@
+name: dbt docs
+
+# Builds the dbt docs site: the documentation of every model, with the lineage
+# graph. It builds from the same fixture of invented listings as the dbt build
+# workflow, so no listing from a real crawl is on the site. The site does show
+# the SQL of the two analysis files, which quote figures from jobscout's market
+# report of the 2026-11-26 crawl, as this repo already does.
+#
+# A pull request builds the site, packs it the way GitHub Pages takes it and
+# reads the Pages setting, to show that all three still work. A run on main
+# also publishes the site to GitHub Pages, when Pages is turned on for the
+# repository and set to publish from GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer commit replaces an older pull request run. A publish is never cut short.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: jobscout-dbt
+    env:
+      JOBSCOUT_DB: fixture/jobs.db
+      JOBSCOUT_WAREHOUSE: fixture/warehouse.duckdb
+    steps:
+      - name: Check out jobscout-dbt
+        uses: actions/checkout@v5
+        with:
+          path: jobscout-dbt
+
+      - name: Check out jobscout
+        uses: actions/checkout@v5
+        with:
+          repository: kevinmastascusa/jobscout
+          path: jobscout
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: jobscout-dbt/requirements.txt
+
+      - name: Install dbt
+        run: pip install -r requirements.txt
+
+      - name: Build the fixture database
+        run: python scripts/make_fixture_db.py --out "$JOBSCOUT_DB"
+
+      - name: Install dbt packages
+        run: dbt deps
+
+      - name: dbt build
+        run: dbt build
+
+      - name: Generate the docs site
+        run: dbt docs generate
+
+      - name: Collect the three files the site needs
+        run: |
+          mkdir site
+          cp target/index.html target/manifest.json target/catalog.json site/
+
+      # The packed site is kept for one day. Only the publish job below puts it online.
+      - name: Pack the site the way GitHub Pages takes it
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: jobscout-dbt/site
+
+  # Publishing fails in a repository where Pages is off, such as a fork. This job
+  # asks first, so the workflow passes there and says why nothing was published.
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: read
+    outputs:
+      publish: ${{ steps.setting.outputs.publish }}
+    steps:
+      - name: Read the Pages setting
+        id: setting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_MAIN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        run: |
+          code=$(curl -sS -o "$RUNNER_TEMP/pages.json" -w '%{http_code}' \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pages")
+          if [ "$code" = "200" ] && [ "$(jq -r .build_type "$RUNNER_TEMP/pages.json")" = "workflow" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = "200" ] || [ "$code" = "404" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            if [ "$ON_MAIN" = "true" ]; then
+              echo "::notice::The site was built but not published: GitHub Pages is not set to publish from GitHub Actions in this repository."
+            fi
+          else
+            echo "::error::Could not read the GitHub Pages setting (HTTP $code)."
+            exit 1
+          fi
+
+  # The only job that puts anything online, and only from main.
+  publish:
+    needs: [site, pages]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.pages.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish the site to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@v5

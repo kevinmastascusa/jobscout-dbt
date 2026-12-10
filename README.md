@@ -1,6 +1,7 @@
 # jobscout-dbt
 
 [![dbt build](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml/badge.svg)](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/dbt-build.yml)
+[![dbt docs](https://github.com/kevinmastascusa/jobscout-dbt/actions/workflows/docs.yml/badge.svg)](https://kevinmastascusa.github.io/jobscout-dbt/)
 
 A dbt project that models the job postings collected by jobscout, a job-board crawler, as a small star schema in DuckDB, and checks the result against jobscout's own market report. It runs locally with no cloud account and no credentials. jobscout's SQLite database is attached read-only, and no job data is copied into this repo.
 
@@ -80,6 +81,8 @@ flowchart LR
 
 The seeds `role_patterns` and `source_priority` hold jobscout's two business rules (see below).
 
+The [docs site](https://kevinmastascusa.github.io/jobscout-dbt/) shows the same lineage as a graph you can click through, with the description, columns and tests of every model. It is the site `dbt docs generate` produces, built from the invented listings described under [CI](#ci), so no listing from a real crawl is on it. Like this repo, the docs site shows the SQL of the two analysis files, and that SQL quotes figures from jobscout's market report of the 2026-11-26 crawl (see [Checking it against jobscout](#checking-it-against-jobscout)).
+
 <!-- showcase:start -->
 ## Read the code
 
@@ -138,6 +141,8 @@ Good places to start:
 The checks were tested by breaking the rule on purpose: changing the de-duplication tie-break to keep the last stored copy fails the unit test, and on the fixture the comparison with jobscout finds the wrong kept listing too.
 
 The Monday run is there because jobscout can change without a commit here: a new column, a renamed source or an edited role pattern turns the build red until this repo follows.
+
+A second workflow, [dbt docs](.github/workflows/docs.yml), builds the docs site on every pull request and publishes it to GitHub Pages on every push to main.
 
 ## Checking it against jobscout
 
