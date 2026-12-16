@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Check out jobscout-dbt
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       # devcontainers/ci is the Dev Containers project's own action. It reads
       # .devcontainer/devcontainer.json and fails this job if the setup script
